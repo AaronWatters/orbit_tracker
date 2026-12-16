@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OrbitTracker SVG Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      line-height: 1.4;
+      background: #f5f7fb;
+      color: #1d2735;
+    }
+
+    .layout {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .viewport-wrap {
+      margin-top: 1rem;
+      padding: 3rem;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    #orbit-surface {
+      display: block;
+      width: min(100%, 720px);
+      aspect-ratio: 4 / 3;
+      border: 2px solid #2f4d75;
+      background: #fdfefe;
+      touch-action: none;
+    }
+
+    pre {
+      margin: 1rem 0 0;
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: #111827;
+      color: #e5e7eb;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <h1>OrbitTracker Demo</h1>
+    <p>Drag inside the SVG, then move outside the border and release to commit pan at release coordinates.</p>
+    <p>Scroll over the SVG to zoom. Wheel events are captured by the tracker, so the page should stay in place.</p>
+
+    <div class="viewport-wrap">
+      <svg id="orbit-surface" viewBox="0 0 800 600" role="img" aria-label="Orbit tracker demo surface">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#d7dee8" stroke-width="1" />
+          </pattern>
+        </defs>
+
+        <rect x="0" y="0" width="800" height="600" fill="url(#grid)" />
+
+        <g id="art-pan">
+          <g id="art-scale">
+            <circle cx="180" cy="200" r="70" fill="#8ac6ff" stroke="#2f4d75" stroke-width="4"></circle>
+            <rect x="300" y="120" width="220" height="160" rx="24" fill="#a6f0c6" stroke="#2f4d75" stroke-width="4"></rect>
+            <polygon points="620,450 500,510 530,360" fill="#fcd28b" stroke="#2f4d75" stroke-width="4"></polygon>
+            <path d="M 150 430 C 260 500, 400 500, 540 410" fill="none" stroke="#cc5f6b" stroke-width="10" stroke-linecap="round"></path>
+          </g>
+        </g>
+      </svg>
+      <pre id="event-output">No tracker event yet.</pre>
+    </div>
+  </main>
+
+  <script src="./orbit_tracker.js"></script>
+  <script>
+    (function () {
+      var svg = document.getElementById('orbit-surface');
+      var eventOutput = document.getElementById('event-output');
+      var panLayer = document.getElementById('art-pan');
+      var scaleLayer = document.getElementById('art-scale');
+
+      var tracker = new window.OrbitTracker(svg);
+      var viewBoxWidth = 800;
+      var viewBoxHeight = 600;
+      var viewCenterX = viewBoxWidth / 2;
+      var viewCenterY = viewBoxHeight / 2;
+
+      var committedPan = { x: 0, y: 0 };
+      var dragBasePan = null;
+      var previewPan = null;
+      var scale = 1;
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function render() {
+        var pan = previewPan || committedPan;
+        panLayer.setAttribute('transform', 'translate(' + pan.x + ' ' + pan.y + ')');
+        scaleLayer.setAttribute(
+          'transform',
+          'translate(' + viewCenterX + ' ' + viewCenterY + ') scale(' + scale + ') translate(' + (-viewCenterX) + ' ' + (-viewCenterY) + ')'
+        );
+      }
+
+      function clearPreview() {
+        previewPan = null;
+        dragBasePan = null;
+        render();
+      }
+
+      function wheelDeltaToPixels(delta, deltaMode, height) {
+        if (deltaMode === 1) {
+          return delta * 16;
+        }
+        if (deltaMode === 2) {
+          return delta * height;
+        }
+        return delta;
+      }
+
+      svg.addEventListener('pointerdown', function () {
+        dragBasePan = { x: committedPan.x, y: committedPan.y };
+      });
+
+      svg.addEventListener('pointercancel', function () {
+        clearPreview();
+      });
+
+      svg.addEventListener('lostpointercapture', function () {
+        clearPreview();
+      });
+
+      tracker.callback = function (payload) {
+        eventOutput.textContent = JSON.stringify(payload, null, 2);
+
+        if (payload.action === 'move') {
+          var base = dragBasePan || committedPan;
+          previewPan = {
+            x: base.x + payload.dx * viewBoxWidth,
+            y: base.y + payload.dy * viewBoxHeight
+          };
+          render();
+          return;
+        }
+
+        if (payload.action === 'move to') {
+          var commitBase = dragBasePan || committedPan;
+          committedPan = {
+            x: commitBase.x + payload.dx * viewBoxWidth,
+            y: commitBase.y + payload.dy * viewBoxHeight
+          };
+          previewPan = null;
+          dragBasePan = null;
+          render();
+          return;
+        }
+
+        if (payload.action === 'scroll') {
+          var pixelDelta = wheelDeltaToPixels(payload.delta, payload.deltaMode, payload.height);
+          var zoomFactor = Math.exp(-pixelDelta * 0.0015);
+          scale = clamp(scale * zoomFactor, 0.25, 4);
+          render();
+        }
+      };
+
+      render();
+
+      window.addEventListener('beforeunload', function () {
+        tracker.destroy();
+      });
+    })();
+  </script>
+</body>
+</html>
