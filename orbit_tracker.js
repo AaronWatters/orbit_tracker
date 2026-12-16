@@ -1,13 +1,16 @@
 (function (global) {
   'use strict';
 
-  function OrbitTracker(element) {
+  function OrbitTracker(element, callback) {
     if (!element || typeof element.addEventListener !== 'function') {
       throw new TypeError('OrbitTracker requires a DOM element');
     }
+    if (callback != null && typeof callback !== 'function') {
+      throw new TypeError('OrbitTracker callback must be a function');
+    }
 
     this.element = element;
-    this.callback = null;
+    this.callback = callback || null;
     this._destroyed = false;
     this._activePointerId = null;
     this._startX = 0;

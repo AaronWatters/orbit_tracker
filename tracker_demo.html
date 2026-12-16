@@ -87,7 +87,6 @@
       var panLayer = document.getElementById('art-pan');
       var scaleLayer = document.getElementById('art-scale');
 
-      var tracker = new window.OrbitTracker(svg);
       var viewBoxWidth = 800;
       var viewBoxHeight = 600;
       var viewCenterX = viewBoxWidth / 2;
@@ -139,7 +138,7 @@
         clearPreview();
       });
 
-      tracker.callback = function (payload) {
+      function handleTrackerEvent(payload) {
         eventOutput.textContent = JSON.stringify(payload, null, 2);
 
         if (payload.action === 'move') {
@@ -170,7 +169,9 @@
           scale = clamp(scale * zoomFactor, 0.25, 4);
           render();
         }
-      };
+      }
+
+      var tracker = new window.OrbitTracker(svg, handleTrackerEvent);
 
       render();
 
